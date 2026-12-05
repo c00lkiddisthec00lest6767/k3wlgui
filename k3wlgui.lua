@@ -700,37 +700,53 @@ Commands.walkonwater = function()
 	requireChar()
 	if walkOnWater then return "Already walking on water" end
 	walkOnWater = true
+	local _, hum = getChar()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 
 	-- Holding Jump (Space on PC, the jump button on phone) bounces you
-	-- off the water over and over. Each bounce is a fresh upward push,
-	-- so it keeps going for as long as you hold the button.
-	local BOUNCE_VELOCITY = 40  -- peak height stays inside the water ray
-	local BOUNCE_EVERY = 0.18   -- seconds between bounces while held
-	local WATER_RAY = 8         -- studs below the root that count as "on water"
+	-- off the water over and over.
+	local BOUNCE_VELOCITY = 45  -- upward speed of each bounce
+	local BOUNCE_EVERY = 0.2    -- seconds between bounces while held
+	local WATER_RAY = 12        -- how far below you still counts as "over water"
 	local lastBounce = 0
+	local lastJumpRequest = -1
 
-	charMaid:Give(function() walkOnWater = false end)
-	charMaid:Give(RunService.Stepped:Connect(function()
-		local char, hum, hrp = getChar()
-		if not hrp or not hum then return end
+	-- Roblox's Swimming state takes over the character in water and blocks
+	-- jumping, which is why bouncing didn't work. Turn it off while this is on.
+	hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+	charMaid:Give(function()
+		walkOnWater = false
+		if hum.Parent then hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, true) end
+	end)
+
+	-- JumpRequest fires for Space, the phone jump button and gamepads, and
+	-- keeps firing while the button is held.
+	charMaid:Give(UserInputService.JumpRequest:Connect(function()
+		lastJumpRequest = os.clock()
+	end))
+
+	-- Heartbeat runs after physics, so the Humanoid can't overwrite our velocity.
+	charMaid:Give(RunService.Heartbeat:Connect(function()
+		local char, h, hrp = getChar()
+		if not hrp or not h then return end
 		params.FilterDescendantsInstances = { char }
-		local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -WATER_RAY, 0), params)
+		-- Cast from a bit above you: a ray that starts inside water can't hit it.
+		local hit = workspace:Raycast(hrp.Position + Vector3.new(0, 3, 0), Vector3.new(0, -WATER_RAY, 0), params)
 		if not (hit and hit.Material == Enum.Material.Water) then return end
 
 		local v = hrp.AssemblyLinearVelocity
-		-- hum.Jump covers the phone button; Space covers PC (ignored while typing).
-		local jumpHeld = hum.Jump
-			or (not UserInputService:GetFocusedTextBox() and UserInputService:IsKeyDown(Enum.KeyCode.Space))
 		local now = os.clock()
+		local jumpHeld = now - lastJumpRequest < 0.25 or h.Jump
 
 		if jumpHeld and now - lastBounce >= BOUNCE_EVERY then
 			lastBounce = now
+			h:ChangeState(Enum.HumanoidStateType.Jumping)
 			hrp.AssemblyLinearVelocity = Vector3.new(v.X, BOUNCE_VELOCITY, v.Z)
-		elseif v.Y < 0 then
-			-- Standing on the water: stop sinking.
-			hrp.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+		elseif v.Y < 0 and hrp.Position.Y - hit.Position.Y < 3.2 then
+			-- Standing on the surface: stop sinking and lift back up if under it.
+			local rise = math.max(0, (hit.Position.Y + 3) - hrp.Position.Y) * 10
+			hrp.AssemblyLinearVelocity = Vector3.new(v.X, rise, v.Z)
 		end
 	end))
 	return "Walk on water on"
