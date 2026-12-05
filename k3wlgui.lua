@@ -2951,9 +2951,9 @@ local gripLeft = makeGrip("left")
 
 local toastHolder = new("Frame", {
 	Name = "Toasts",
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 16),
-	Size = UDim2.fromOffset(IS_MOBILE and 260 or 300, 0),
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 18, 1, -18),
+	Size = UDim2.fromOffset(IS_MOBILE and 300 or 380, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundTransparency = 1,
 	ZIndex = 40,
@@ -2961,8 +2961,9 @@ local toastHolder = new("Frame", {
 }, {
 	new("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 8),
-		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		Padding = UDim.new(0, 10),
+		HorizontalAlignment = Enum.HorizontalAlignment.Left,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
 	}),
 })
 
@@ -2987,7 +2988,7 @@ function notify(text, kind, duration)
 	local toast = new("CanvasGroup", {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Position = UDim2.fromScale(1.1, 0),
+		Position = UDim2.fromScale(-1.1, 0),
 		BackgroundColor3 = Theme.Bg,
 		BackgroundTransparency = 0.1,
 		GroupTransparency = 1,
@@ -3007,22 +3008,31 @@ function notify(text, kind, duration)
 		BackgroundTransparency = 1,
 		ZIndex = 41,
 		Parent = toast,
-	}, { padding(11, 13, 40, 12) })
+	}, {
+		padding(14, 16, 16, 16),
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 12),
+		}),
+	})
 	label({
-		Position = UDim2.fromOffset(-28, 0),
-		Size = UDim2.fromOffset(20, 16),
+		Size = UDim2.fromOffset(26, 24),
 		Text = icon,
-		TextSize = 13,
+		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		LayoutOrder = 1,
 		ZIndex = 42,
 		Parent = inner,
 	})
 	label({
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, -38, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = text,
-		TextSize = 13,
+		TextSize = 16,
 		TextWrapped = true,
+		LayoutOrder = 2,
 		ZIndex = 42,
 		Parent = inner,
 	})
@@ -3045,7 +3055,7 @@ function notify(text, kind, duration)
 		entry.closed = true
 		local idx = table.find(liveToasts, entry)
 		if idx then table.remove(liveToasts, idx) end
-		tween(toast, 0.3, { Position = UDim2.fromScale(1.1, 0), GroupTransparency = 1 },
+		tween(toast, 0.3, { Position = UDim2.fromScale(-1.1, 0), GroupTransparency = 1 },
 			Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 		task.delay(0.3, function() holder:Destroy() end)
 	end
