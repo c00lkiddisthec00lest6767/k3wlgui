@@ -315,6 +315,7 @@ local BASE_CATEGORIES = {
 		name = "Movement", icon = "🏃",
 		commands = {
 			C("Speed", "speed", { hint = "Walk speed (value, blank = reset)", value = true }),
+			C("Speed Loop", "speedloop", { hint = "Keeps your speed set (value, blank = 50)", value = true, toggle = true }),
 			C("Jump Power", "jumppower", { hint = "Jump power (value, blank = reset)", value = true }),
 			C("Superjump", "superjump", { hint = "Jump power 120" }),
 			C("Fly", "fly", { hint = "Fly where the camera looks" }),
@@ -549,7 +550,23 @@ end
 
 -- Movement -----------------------------------------------------
 
+-- Speed Loop: re-applies the speed every frame until switched off.
+Commands.speedloop = function(value)
+	if enforced.speedloop then
+		stopEnforcing("speedloop")
+		local _, hum = getChar()
+		if hum then hum.WalkSpeed = 16 end
+		return "Speed loop off"
+	end
+	local n = value == nil and 50 or readNumber(value, "Speed Loop", 0, 1000)
+	stopEnforcing("speed") -- don't fight the one-time Speed command
+	enforce("speedloop", function(hum) hum.WalkSpeed = n end)
+	return ("Speed loop on (%s)"):format(n)
+end
+ToggleState.speedloop = function() return enforced.speedloop ~= nil end
+
 Commands.speed = function(value)
+	stopEnforcing("speedloop")
 	if value == nil then
 		stopEnforcing("speed")
 		local _, hum = getChar()
