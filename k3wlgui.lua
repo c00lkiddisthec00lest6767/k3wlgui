@@ -373,6 +373,12 @@ local BASE_CATEGORIES = {
 		},
 	},
 	{
+		name = "Teleport", icon = "📍",
+		commands = {
+			C("Teleport To Player", "tpto", { hint = "Pick who in the dropdown above" }),
+		},
+	},
+	{
 		name = "ESP", icon = "👁",
 		commands = {
 			C("ESP", "esp_toggle", { hint = "Highlight, health & distance", toggle = true }),
@@ -1202,6 +1208,26 @@ Commands.clearaccessories = function()
 		end
 	end
 	return ("Removed %d accessories"):format(count)
+end
+
+-- Teleport -----------------------------------------------------
+
+local tpTarget -- Player picked in the Teleport tab's dropdown
+
+Commands.tpto = function()
+	local _, _, hrp = requireChar()
+	if not tpTarget or tpTarget.Parent ~= Players then
+		error("Pick a player from the dropdown first", 0)
+	end
+	local targetChar = tpTarget.Character
+	local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+	if not targetHRP then
+		error(tpTarget.DisplayName .. " doesn't have a character right now", 0)
+	end
+	hrp.AssemblyLinearVelocity = Vector3.zero
+	-- Land just behind them instead of inside them.
+	hrp.CFrame = targetHRP.CFrame * CFrame.new(0, 0, 3)
+	return "Teleported to " .. tpTarget.DisplayName
 end
 
 -- ESP ----------------------------------------------------------
@@ -2126,6 +2152,160 @@ for i, entry in ipairs({ { "🌀  Spin", "spin" }, { "🚶  Walk", "walk" } }) d
 end
 refreshSegment(false)
 
+-- Teleport target dropdown
+local tpToolbar = new("Frame", {
+	Position = UDim2.fromOffset(0, TOOLBAR_Y),
+	Size = UDim2.new(1, 0, 0, TOOLBAR_H),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = commandsPage,
+})
+toolbarLabel("Player", tpToolbar)
+
+local DROP_X, DROP_W, ITEM_H = 60, 240, IS_MOBILE and 38 or 32
+
+local tpDropButton = new("TextButton", {
+	Position = UDim2.fromOffset(DROP_X, 0),
+	Size = UDim2.new(0, DROP_W, 1, 0),
+	BackgroundColor3 = Theme.Input,
+	BackgroundTransparency = 0.35,
+	AutoButtonColor = false,
+	Text = "",
+	Parent = tpToolbar,
+}, { corner(10) })
+local tpDropStroke = stroke(Theme.White, 0.9, 1)
+tpDropStroke.Parent = tpDropButton
+local tpDropText = label({
+	Position = UDim2.fromOffset(12, 0),
+	Size = UDim2.new(1, -40, 1, 0),
+	Text = "Choose a player…",
+	TextColor3 = Theme.Muted,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	Parent = tpDropButton,
+})
+local tpDropArrow = label({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -10, 0, 0),
+	Size = UDim2.new(0, 16, 1, 0),
+	Text = "▾",
+	Font = Theme.FontBold,
+	TextSize = 14,
+	TextColor3 = Theme.Subtext,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Parent = tpDropButton,
+})
+
+local tpList = new("ScrollingFrame", {
+	Position = UDim2.fromOffset(DROP_X, TOOLBAR_Y + TOOLBAR_H + 6),
+	Size = UDim2.fromOffset(DROP_W, 0),
+	BackgroundColor3 = Theme.Bg,
+	BackgroundTransparency = 0.05,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 3,
+	ScrollBarImageColor3 = Theme.Accent,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+	Visible = false,
+	ZIndex = 30,
+	Parent = commandsPage,
+}, {
+	corner(10),
+	stroke(Theme.Accent, 0.5, 1),
+	padding(4, 4, 4, 4),
+	new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
+})
+
+local function setTpTarget(player)
+	tpTarget = player
+	if player then
+		tpDropText.Text = player.DisplayName .. "  (@" .. player.Name .. ")"
+		tpDropText.TextColor3 = Theme.Text
+	else
+		tpDropText.Text = "Choose a player…"
+		tpDropText.TextColor3 = Theme.Muted
+	end
+end
+
+local function closeTpList()
+	tpList.Visible = false
+	tpDropArrow.Rotation = 0
+	tween(tpDropStroke, 0.2, { Color = Theme.White, Transparency = 0.9 })
+end
+
+local function openTpList()
+	for _, child in ipairs(tpList:GetChildren()) do
+		if child:IsA("GuiButton") or child:IsA("TextLabel") then child:Destroy() end
+	end
+
+	local others = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer then table.insert(others, p) end
+	end
+	table.sort(others, function(a, b) return a.DisplayName:lower() < b.DisplayName:lower() end)
+
+	if #others == 0 then
+		label({
+			Size = UDim2.new(1, 0, 0, ITEM_H),
+			Text = "No other players in the server",
+			TextColor3 = Theme.Muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 31,
+			Parent = tpList,
+		})
+	end
+
+	for i, p in ipairs(others) do
+		local item = new("TextButton", {
+			Size = UDim2.new(1, 0, 0, ITEM_H),
+			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = p == tpTarget and 0.7 or 1,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = i,
+			ZIndex = 31,
+			Parent = tpList,
+		}, { corner(7) })
+		label({
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(1, -20, 1, 0),
+			Text = p.DisplayName .. "  (@" .. p.Name .. ")",
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 32,
+			Parent = item,
+		})
+		item.MouseEnter:Connect(function()
+			tween(item, 0.12, { BackgroundTransparency = 0.8 })
+		end)
+		item.MouseLeave:Connect(function()
+			tween(item, 0.15, { BackgroundTransparency = p == tpTarget and 0.7 or 1 })
+		end)
+		item.Activated:Connect(function()
+			setTpTarget(p)
+			closeTpList()
+		end)
+	end
+
+	local rows = math.max(#others, 1)
+	tpList.Size = UDim2.fromOffset(DROP_W, math.min(rows * (ITEM_H + 2) + 8, 220))
+	tpList.CanvasPosition = Vector2.zero
+	tpList.Visible = true
+	tpDropArrow.Rotation = 180
+	tween(tpDropStroke, 0.2, { Color = Theme.Accent, Transparency = 0.2 })
+end
+
+tpDropButton.Activated:Connect(function()
+	if tpList.Visible then closeTpList() else openTpList() end
+end)
+
+globalMaid:Give(Players.PlayerRemoving:Connect(function(p)
+	if p == tpTarget then setTpTarget(nil) end
+	if tpList.Visible then openTpList() end -- refresh the open list
+end))
+globalMaid:Give(Players.PlayerAdded:Connect(function()
+	if tpList.Visible then openTpList() end
+end))
+
 -- Command grid
 local rowList = new("ScrollingFrame", {
 	Position = UDim2.fromOffset(0, 50),
@@ -2429,6 +2609,8 @@ local function showCommands(cmds, title, icon, subtitle, toolbar)
 	valueField.Visible = toolbar == "value"
 	espToolbar.Visible = toolbar == "esp"
 	flingToolbar.Visible = toolbar == "fling"
+	tpToolbar.Visible = toolbar == "tp"
+	closeTpList()
 
 	local listTop = toolbar and (TOOLBAR_Y + TOOLBAR_H + 8) or 46
 	rowList.Position = UDim2.fromOffset(0, listTop)
@@ -2793,7 +2975,8 @@ local function applyView(view)
 	else
 		local cat = view.cat
 		commandsPage.Visible = true
-		local toolbar = (cat.name == "ESP" and "esp") or (cat.name == "Troll" and "fling") or nil
+		local toolbar = (cat.name == "ESP" and "esp") or (cat.name == "Troll" and "fling")
+			or (cat.name == "Teleport" and "tp") or nil
 		showCommands(cat.commands, cat.name, cat.icon,
 			("%d command%s"):format(#cat.commands, #cat.commands == 1 and "" or "s"), toolbar)
 	end
