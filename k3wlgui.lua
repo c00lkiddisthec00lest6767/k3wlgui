@@ -321,7 +321,7 @@ local BASE_CATEGORIES = {
 			C("Unfly", "unfly", { hint = "Stop flying" }),
 			C("Noclip", "noclip", { hint = "Walk through walls" }),
 			C("Unnoclip", "unnoclip", { hint = "Collide again" }),
-			C("Walk On Water", "walkonwater", { hint = "Stand on water (until respawn)" }),
+			C("Walk On Water", "walkonwater", { hint = "Stand on water; hold Jump to bounce" }),
 		},
 	},
 	{
@@ -702,17 +702,35 @@ Commands.walkonwater = function()
 	walkOnWater = true
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+
+	-- Holding Jump (Space on PC, the jump button on phone) bounces you
+	-- off the water over and over. Each bounce is a fresh upward push,
+	-- so it keeps going for as long as you hold the button.
+	local BOUNCE_VELOCITY = 40  -- peak height stays inside the water ray
+	local BOUNCE_EVERY = 0.18   -- seconds between bounces while held
+	local WATER_RAY = 8         -- studs below the root that count as "on water"
+	local lastBounce = 0
+
 	charMaid:Give(function() walkOnWater = false end)
 	charMaid:Give(RunService.Stepped:Connect(function()
-		local char, _, hrp = getChar()
-		if not hrp then return end
+		local char, hum, hrp = getChar()
+		if not hrp or not hum then return end
 		params.FilterDescendantsInstances = { char }
-		local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -5, 0), params)
-		if hit and hit.Material == Enum.Material.Water then
-			local v = hrp.AssemblyLinearVelocity
-			if v.Y < 0 then
-				hrp.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
-			end
+		local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -WATER_RAY, 0), params)
+		if not (hit and hit.Material == Enum.Material.Water) then return end
+
+		local v = hrp.AssemblyLinearVelocity
+		-- hum.Jump covers the phone button; Space covers PC (ignored while typing).
+		local jumpHeld = hum.Jump
+			or (not UserInputService:GetFocusedTextBox() and UserInputService:IsKeyDown(Enum.KeyCode.Space))
+		local now = os.clock()
+
+		if jumpHeld and now - lastBounce >= BOUNCE_EVERY then
+			lastBounce = now
+			hrp.AssemblyLinearVelocity = Vector3.new(v.X, BOUNCE_VELOCITY, v.Z)
+		elseif v.Y < 0 then
+			-- Standing on the water: stop sinking.
+			hrp.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
 		end
 	end))
 	return "Walk on water on"
