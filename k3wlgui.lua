@@ -62,7 +62,7 @@ local Theme = {
 	Black    = Color3.new(0, 0, 0),
 
 	GlassTransparency = 0.16, -- window background: 0 = solid, 1 = invisible
-	WorldBlur = 6,            -- blurs the game behind the panel while open (0 = off)
+	WorldBlur = 0,            -- blurs the game behind the panel while open (0 = off)
 
 	Font      = Enum.Font.GothamMedium,
 	FontBold  = Enum.Font.GothamBold,
