@@ -350,7 +350,6 @@ local BASE_CATEGORIES = {
 	{
 		name = "Troll", icon = "😈",
 		commands = {
-			C("Fling", "fling", { hint = "Spin or walk mode (pick on Troll tab)", danger = true, toggle = true }),
 			C("Blackout Screen", "blackout", { hint = "4 seconds of black" }),
 			C("Screen Flash", "flash", { hint = "White flash" }),
 			C("Screen Shake", "screenshake", { hint = "2 second shake" }),
@@ -921,44 +920,6 @@ end
 
 -- Troll --------------------------------------------------------
 
--- Fling sets your own HumanoidRootPart velocity every frame (real physics,
--- so you visibly move too).
-local flingMode = "spin" -- "spin" or "walk"
-local flingActive = false
-local flingConn
-
-local function stopFling()
-	flingActive = false
-	if flingConn then
-		flingConn:Disconnect()
-		flingConn = nil
-	end
-	local _, _, hrp = getChar()
-	if hrp then hrp.AssemblyLinearVelocity = Vector3.zero end
-end
-
-Commands.fling = function()
-	if flingActive then
-		stopFling()
-		return "Fling off"
-	end
-	requireChar()
-	flingActive = true
-	local angle = 0
-	flingConn = RunService.Heartbeat:Connect(function(dt)
-		local _, _, hrp = getChar()
-		if not hrp then return end
-		if flingMode == "walk" then
-			hrp.AssemblyLinearVelocity = Vector3.new(math.random(-25, 25), 0, math.random(-25, 25))
-		else
-			angle += dt * 10
-			hrp.AssemblyLinearVelocity = Vector3.new(math.sin(angle) * 25, 0, math.cos(angle) * 25)
-		end
-	end)
-	return "Fling on (" .. flingMode .. ")"
-end
-ToggleState.fling = function() return flingActive end
-
 local function fullscreenFrame(color, parent)
 	return new("Frame", {
 		Size = UDim2.fromScale(1, 1),
@@ -1377,7 +1338,6 @@ globalMaid:Give(Players.PlayerRemoving:Connect(destroyESPFor))
 globalMaid:Give(LocalPlayer.CharacterAdded:Connect(function()
 	stopFly()
 	stopNoclip()
-	stopFling()
 	charMaid:Clean()
 end))
 
@@ -2084,74 +2044,6 @@ for i, color in ipairs(ESP_COLORS) do
 end
 refreshSwatches()
 
--- Fling mode: segmented control with a sliding highlight
-local flingToolbar = new("Frame", {
-	Position = UDim2.fromOffset(0, TOOLBAR_Y),
-	Size = UDim2.new(1, 0, 0, TOOLBAR_H),
-	BackgroundTransparency = 1,
-	Visible = false,
-	Parent = commandsPage,
-})
-toolbarLabel("Fling mode", flingToolbar)
-
-local SEG_W = 104
-local segment = new("Frame", {
-	Position = UDim2.fromOffset(80, 0),
-	Size = UDim2.new(0, SEG_W * 2 + 8, 1, 0),
-	BackgroundColor3 = Theme.Input,
-	BackgroundTransparency = 0.35,
-	Parent = flingToolbar,
-}, { corner(10), stroke(Theme.White, 0.9, 1) })
-local segmentPill = new("Frame", {
-	Position = UDim2.fromOffset(4, 4),
-	Size = UDim2.new(0, SEG_W, 1, -8),
-	BackgroundColor3 = Theme.White,
-	Parent = segment,
-}, { corner(7), gradient(Theme.Danger, Theme.Danger2, 0) })
-
-local segmentButtons = {}
-local function refreshSegment(animate)
-	for i, seg in ipairs(segmentButtons) do
-		local active = seg.mode == flingMode
-		if active then
-			local pos = UDim2.fromOffset(4 + (i - 1) * SEG_W, 4)
-			if animate then
-				tween(segmentPill, 0.3, { Position = pos })
-			else
-				segmentPill.Position = pos
-			end
-		end
-		tween(seg.label, 0.2, { TextColor3 = active and Theme.White or Theme.Subtext })
-	end
-end
-
-for i, entry in ipairs({ { "🌀  Spin", "spin" }, { "🚶  Walk", "walk" } }) do
-	local btn = new("TextButton", {
-		Position = UDim2.fromOffset(4 + (i - 1) * SEG_W, 4),
-		Size = UDim2.new(0, SEG_W, 1, -8),
-		BackgroundTransparency = 1,
-		Text = "",
-		ZIndex = 2,
-		Parent = segment,
-	})
-	local lbl = label({
-		Size = UDim2.fromScale(1, 1),
-		Text = entry[1],
-		Font = Theme.FontBold,
-		TextSize = 12,
-		TextColor3 = Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		ZIndex = 2,
-		Parent = btn,
-	})
-	btn.Activated:Connect(function()
-		flingMode = entry[2]
-		refreshSegment(true)
-	end)
-	table.insert(segmentButtons, { mode = entry[2], label = lbl })
-end
-refreshSegment(false)
-
 -- Teleport target dropdown
 local tpToolbar = new("Frame", {
 	Position = UDim2.fromOffset(0, TOOLBAR_Y),
@@ -2608,7 +2500,6 @@ local function showCommands(cmds, title, icon, subtitle, toolbar)
 
 	valueField.Visible = toolbar == "value"
 	espToolbar.Visible = toolbar == "esp"
-	flingToolbar.Visible = toolbar == "fling"
 	tpToolbar.Visible = toolbar == "tp"
 	closeTpList()
 
@@ -2771,7 +2662,7 @@ do
 		(IS_MOBILE and "Tap" or "Press RightAlt or click") .. " the k button to open/close",
 		"Type a number in the VALUE box before Speed, Jump Power or Max Health",
 		"Leave the value blank on Speed / Jump Power to reset them",
-		"ESP shows a color picker; Troll shows the fling mode",
+		"ESP shows a color picker; Teleport shows a player dropdown",
 	}
 	for i, tip in ipairs(TIPS) do
 		label({
@@ -2828,7 +2719,7 @@ local CHANGELOG = {
 					"Startup screen with loading bar (tap to skip)",
 					"Smooth fade/slide when switching tabs, sliding tab highlight",
 					"Redesigned command cards: icons, descriptions, hover glow, ripple, RUN pills",
-					"Real on/off switches for Fling and ESP",
+					"Real on/off switches for toggles like ESP and Speed Loop",
 					"Stacking toast notifications with a timer bar",
 				},
 			},
@@ -2975,7 +2866,7 @@ local function applyView(view)
 	else
 		local cat = view.cat
 		commandsPage.Visible = true
-		local toolbar = (cat.name == "ESP" and "esp") or (cat.name == "Troll" and "fling")
+		local toolbar = (cat.name == "ESP" and "esp")
 			or (cat.name == "Teleport" and "tp") or nil
 		showCommands(cat.commands, cat.name, cat.icon,
 			("%d command%s"):format(#cat.commands, #cat.commands == 1 and "" or "s"), toolbar)
@@ -3689,7 +3580,6 @@ end
 local function cleanup()
 	stopFly()
 	stopNoclip()
-	stopFling()
 	disableESP()
 	for key in pairs(enforced) do stopEnforcing(key) end
 	table.clear(camEffects)
