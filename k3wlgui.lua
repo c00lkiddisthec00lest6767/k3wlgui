@@ -3526,10 +3526,13 @@ _G.k3wlguiCleanup = cleanup
 
 selectCategory(HOME_CATEGORY, true)
 
+-- The k button is shown right away so the panel can always be opened, even
+-- if something in the startup animation fails.
+toggleButton.Visible = true
+toggleScale.Scale = 0
+tween(toggleScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+
 playStartup(function()
-	toggleButton.Visible = true
-	toggleScale.Scale = 0
-	tween(toggleScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
 	setOpen(true)
 	task.delay(0.4, function()
 		notify("Welcome to k3wlgui, " .. LocalPlayer.DisplayName .. "! Still in beta — more coming soon.", "info", 6)
